@@ -84,9 +84,13 @@ class Tests(unittest.TestCase):
     def test_retry_and_failure(self):
         with Runtime('errors', root=self.root) as r:
             d = r.dataset('records', required=['name'])
+            attempts = []
 
             @r.worker
             def work(i):
+                if i == 1 and not attempts:
+                    attempts.append(i)
+                    raise RuntimeError('transient error')
                 if i == 3:
                     r.skip('not needed')
                 d.put({'id':i,'name':'test'})

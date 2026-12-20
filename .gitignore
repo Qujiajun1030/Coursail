@@ -7,3 +7,10 @@ __pycache__/
 /tmp*/
 .venv/
 .env
+.venv*/
+.deps*/
+target/
+*.pyd
+*.whl
+.tools/
+dist/

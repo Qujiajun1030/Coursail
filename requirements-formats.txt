@@ -1,0 +1,5 @@
+# Optional parsers and writers; JSON/JSONL/CSV use the standard library.
+parsel>=1.10,<2
+jsonpath-ng>=1.7,<2
+openpyxl>=3.1,<4
+pyarrow>=16,<25

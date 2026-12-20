@@ -1,0 +1,22 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "coursail"
+version = "0.2.0"
+requires-python = ">=3.11"
+description = "Capability-oriented data collection runtime for AI agents"
+readme = "README.md"
+dependencies = ["requests>=2.32.4,<3", "parsel>=1.10,<2", "jsonpath-ng>=1.7,<2"]
+
+[project.optional-dependencies]
+tables = ["openpyxl>=3.1,<4", "pyarrow>=18"]
+
+[tool.maturin]
+manifest-path = "native/Cargo.toml"
+python-source = "."
+module-name = "coursail._native"
+python-packages = ["coursail", "flux"]
+include = ["coursail/worker.cjs"]
+exclude = ["coursail/kernel.*", "coursail/__pycache__/*", "flux/__pycache__/*"]

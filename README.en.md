@@ -10,17 +10,18 @@ Write ordinary Python functions to decide what to collect and how. Combine HTTP 
 
 No Spider class or background service is required. A unit of work can fetch a listing page or combine results from several APIs. If the process stops, rerun the same script to pick up unfinished work.
 
-**0.1 prototype** · [Offline demo](demo.py) · [Hacker News example](hn.py) · [Recovery tests](test_flux.py)
+**0.2 preview** · [Offline demo](demo.py) · [Hacker News example](hn.py) · [Agent guide](skills/coursail/SKILL.md) · [Recovery tests](test_reliability.py)
 
 ## 🚀 Run from source
 
-Use Python 3.11+ and stable Rust. The offline demo, JavaScript bridge, and full test suite also need Node.js 20+. Tested on Windows x64 with Python 3.15, Node 26, and rustc 1.96. Coursail is not on PyPI. Keep scripts in the repository root or add it to `PYTHONPATH`.
+Use CPython 3.11+. With the Windows x64 wheel, install outside the checkout using `python -m pip install ./coursail-0.2.0-cp311-abi3-win_amd64.whl`. No Rust compiler is needed for that path. Source builds require stable Rust, a C compiler and linker, and on Linux, OpenSSL development files and pkg-config. The offline demo, JavaScript bridge, and full test suite also need Node.js 20+. Coursail is not on PyPI.
 
 ```sh
 git clone https://github.com/Qujiajun1030/Coursail.git
 cd Coursail
 python -m pip install -r requirements.txt
 python build.py
+python -m pip install -r requirements-formats.txt
 python demo.py
 python demo.py --add
 python demo.py --add
@@ -59,12 +60,16 @@ print(run.output, run.report)
 - **Scheduling.** `run.submit(fn, value, key=..., priority=0)` takes effect when the parent commits. Deduplication uses batch, function name, and key (default: entire input). Higher priority runs first. `run.skip(reason)` discards staged changes and marks the work skipped. `run.inc(name)` and `run.event(name, **fields)` record attempts immediately, even on rollback. Keep sensitive fields out of telemetry.
 - **Records.** `rows.put(dict)` and `rows.extend(records)` require a non-null key and required fields. Canonical JSON comparison distinguishes inserts, updates, and unchanged records. Last commit wins for concurrent writes to the same key. `exists` sees committed records only. To detect updates, fetch known IDs again as in [hn.py](hn.py).
 - **Cursors.** Read `run.cursor('since', default=0)` and stage `run.checkpoint('since', next_value)`. Use one sequential writer per cursor. A worker's records, cursor, child submissions, and completion marker commit together. Dispatching children does not mean they have finished. Split large inputs into pages: staged changes live in memory. Direct writes commit separately.
-- **HTTP.** Before the first GET, use `run.http.configure(base_url='https://example.org/', timeout=15, retries=2, rate_limit=5)` to set requests per second per host. `run.http.get(path, params=..., cache=True)` returns a `requests.Response`. Use the optional run-wide URL cache only for public data under one identity. GET only, no automatic redirects, one session per thread, no shared login state.
-- **JavaScript.** `run.bridge.load('./parser.cjs').normalize(value)` starts a Node process per call. It supports JSON arguments and promises, with a 10-second default timeout. Only load trusted local modules. This is not a sandbox.
+- **HTTP.** Use `run.http.configure(base_url='https://example.org/', allowed_hosts=['example.org'], retries=2, rate_limit=5)` before requesting. GET, POST, PUT, PATCH and DELETE are supported. GET/HEAD retry by default. Redirects are off unless explicitly allowed for same-origin GET/HEAD. Use `session()` for isolated cookies and `download(url, path, sha256=...)` for streamed files. Cache only public stateless GETs.
+- **JavaScript.** `run.bridge.load('./parser.cjs').normalize(value)` uses a persistent Node process per runtime. Promises, binary data and batches are supported. Only load trusted local modules. See [bridge](docs/bridge.md).
+- **Parse and export.** Use `response.css('h1').text()`, `response.xpath('//a/@href').all()`, `response.jsonpath('$.items[*]')` and `rows.export('all.csv')`. Excel and Parquet require optional dependencies. See [formats](docs/formats.md).
+- **Trials.** `test=True` and `replay=directory` use a separate trial database. Defaults: 5 SDK network requests, 20 attempted record writes in committed buffers, 60 seconds cooperative time limit. These do not constrain external libraries. `record=directory` stores public GET bodies without automatic body redaction. Replay misses fail without live fallback. See [snapshots](docs/inspection.md).
+- **Quality.** `run.dataset('articles', schema={'title':str}, required=['title'], min_records=1, on_invalid='isolate')` checks exported changes and stores rejected records locally. `skip` stores diagnostics only; default `raise` rolls back that work. Use zero as the minimum when unchanged runs are expected.
+- **Operations.** Use `run.parallel.map` for bounded non-durable maps, `run.stats()` for live counts, `run.failures()` for diagnostics, `run.span('parse')` for timing, and `run.registry.discover()` for capability descriptions. Limit staged operations to `max_buffer` (default 10,000) per worker. Split larger inputs by page.
 
 ## 🔄 Recovery and reports
 
-Upgrading from Flux? Rebuild with `python build.py`. The old `from flux import Runtime` import and `.flux` state directory still work.
+Back up `.flux` before upgrading. Rebuild with `python build.py`. The old `from flux import Runtime` import still works. On first use, older databases get a diagnostic column and a rejection table. For changing inputs, pass a stable `resume_key` to `run.start` and never reuse that key for unrelated queries.
 
 State lives in `.flux/<name>/state.sqlite` under the working directory. Only one run may use that location at a time. After retries are exhausted, other work continues. With `resume=True` (default), the next invocation retries unfinished and failed work from the open batch. A successful batch closes; the next invocation starts a new one. Recovery checks the entry point, initial input, handler names, required fields, and `version`. Bump the version manually when logic changes. `resume=False` abandons pending work but keeps records and cursors. Change `root` or the name for full isolation.
 
@@ -91,6 +96,6 @@ To verify recovery locally, run `python -m unittest -v test_flux.Tests.test_hard
 
 ## 🛠️ Implementation status
 
-Version 0.1 runs work concurrently on one computer or server. It does not yet distribute a batch across multiple machines.
+Version 0.2 runs work concurrently on one computer or server. It does not distribute a batch across multiple machines.
 
-The [Rust kernel](kernel.rs) controls concurrency slots, work transitions, retry decisions, write counters, and final status. The [Python SDK](coursail/runtime.py) calls it via `ctypes` and currently handles threads, HTTP, SQLite, exports, and the Node bridge. There is no native Tokio HTTP stack, built-in CSS/XPath layer, full request middleware, or large-scale benchmark yet. This is not a drop-in Scrapy replacement.
+The [Rust kernel](native/src/lib.rs) provides Tokio/reqwest HTTP transport, transactional SQLite writes, work claims, concurrency slots, retry decisions and settlement via PyO3. The [Python SDK](coursail/runtime.py) handles worker threads, database initialization and reads, exports, and Node process management. This is not a drop-in Scrapy replacement; comparative throughput has not been established.
