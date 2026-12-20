@@ -2,7 +2,11 @@
 
 [简体中文](README.md) · **English**
 
-**A single-machine data collection framework for AI agents.** Write ordinary Python functions to decide what to collect and how. Coursail schedules the work, saves progress, and reports which records changed and which jobs failed.
+**Coursail is a capability-oriented data collection framework built around Rust and designed for AI agents.**
+
+> Empower AI with capabilities, not constraints.
+
+Write ordinary Python functions to decide what to collect and how. Combine HTTP requests, concurrent scheduling, JavaScript calls, and storage as needed. Coursail saves progress and reports which records changed and which jobs failed.
 
 No Spider class or background service is required. A unit of work can fetch a listing page or combine results from several APIs. If the process stops, rerun the same script to pick up unfinished work.
 
@@ -86,5 +90,7 @@ To verify recovery locally, run `python -m unittest -v test_flux.Tests.test_hard
 | Database locked | Check for another run with the same name and state directory. |
 
 ## 🛠️ Implementation status
+
+Version 0.1 runs work concurrently on one computer or server. It does not yet distribute a batch across multiple machines.
 
 The [Rust kernel](kernel.rs) controls concurrency slots, work transitions, retry decisions, write counters, and final status. The [Python SDK](coursail/runtime.py) calls it via `ctypes` and currently handles threads, HTTP, SQLite, exports, and the Node bridge. There is no native Tokio HTTP stack, built-in CSS/XPath layer, full request middleware, or large-scale benchmark yet. This is not a drop-in Scrapy replacement.

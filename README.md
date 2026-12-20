@@ -2,7 +2,11 @@
 
 **简体中文** · [English](README.en.md)
 
-**面向 AI Agent 的单机数据采集框架。** 用普通 Python 函数决定采什么、怎么采。Coursail 负责调度工作、保存进度，并告诉你这次运行新增、更新了多少条数据，哪些工作仍然失败。
+**Coursail 是一个以 Rust 为核心、面向 AI Agent 设计的能力导向型数据采集框架。**
+
+> 赋予 AI 能力，而非规定 AI 的工作方式。
+
+用普通 Python 函数决定采什么、怎么采。按需组合 HTTP 请求、并发调度、JavaScript 调用和数据存储等能力。Coursail 保存进度，并报告本次新增、更新了多少条数据，哪些工作仍然失败。
 
 无需继承 Spider，也不用启动后台服务。一个工作可以是抓取一页列表，也可以是合并多个 API 的结果。若进程中断，重新运行同一个脚本即可接着处理未完成的工作。
 
@@ -173,5 +177,7 @@ python -m unittest -v test_flux.Tests.test_hard_exit
 | JSONL 为空 | 查看 `data`、`business`、`work.failed` 和事件。可能没有变化，也可能是工作未成功 |
 
 ## 🛠️ 当前实现与边界
+
+0.1 版支持在一台电脑或服务器上并发执行工作，暂不支持多台机器协同处理同一批任务。
 
 Rust `kernel.rs` 负责配额、工作状态转换、重试决策、写入计数与结算，Python 通过 ctypes 调用。线程池、HTTP、SQLite、导出和桥接目前由 Python 适配。还没有 Tokio 原生网络栈、CSS/XPath 封装、完整请求中间件或大规模基准。不是 Scrapy 的兼容实现。
