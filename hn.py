@@ -1,7 +1,7 @@
 """Public Hacker News API. Refresh scores and rankings, export changed stories."""
 from urllib.parse import quote
 
-from flux import Runtime
+from coursail import Runtime
 
 
 with Runtime('hn', concurrency=5, retries=0) as run:

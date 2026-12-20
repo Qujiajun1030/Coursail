@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from flux import Runtime
+from coursail import Runtime
 
 source = {1: '  Tea ', 2: 'Coffee', 3: 'Milk'}
 if '--add' in sys.argv:

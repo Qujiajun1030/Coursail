@@ -9,7 +9,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from flux import Runtime
+from coursail import Runtime
 
 
 def crash_case(root, crash):
