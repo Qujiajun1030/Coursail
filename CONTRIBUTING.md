@@ -6,8 +6,8 @@ Questions, examples, documentation fixes and code are welcome in Chinese or Engl
 
 ## 🐞 报告问题 · Report a bug
 
-1. 说明 Coursail 版本或提交号、操作系统、Python 版本和安装方式。安装 v0.3.0 CLI 后，可在空目录执行以下命令，确认问题是否也出现在内置示例中。
-   Include the Coursail version or commit, OS, Python version and installation method. With the v0.3.0 CLI installed, try these commands in an empty directory:
+1. 说明 Coursail 版本或提交号、操作系统、Python 版本和安装方式。安装 CLI 后，可在空目录执行以下命令，确认问题是否也出现在内置示例中。
+   Include the Coursail version or commit, OS, Python version and installation method. With the CLI installed, try these commands in an empty directory:
 
    ```sh
    coursail doctor --json

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "coursail"
-version = "0.3.0"
+version = "0.3.1"
 requires-python = ">=3.11"
 description = "Resumable data collection for Python and AI agents, powered by Rust"
 keywords = ["data-collection", "web-scraping", "rust", "incremental", "agents"]

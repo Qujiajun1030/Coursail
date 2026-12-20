@@ -13,7 +13,7 @@ If three articles fail, run the same script again to finish those three. Once th
 Download the matching wheel from [GitHub Releases](https://github.com/Qujiajun1030/Coursail/releases). Install it in an empty folder **outside the checkout** with standard CPython 3.11+. No Rust or Node.js needed. For Windows x64:
 
 ```sh
-python -m pip install ./coursail-0.3.0-cp311-abi3-win_amd64.whl
+python -m pip install ./coursail-0.3.1-cp311-abi3-win_amd64.whl
 coursail demo
 ```
 

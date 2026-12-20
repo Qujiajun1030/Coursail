@@ -1,7 +1,7 @@
 """Coursail: import the native engine on first use so doctor can diagnose it."""
 from .report import write_report
 
-__version__ = '0.3.0'
+__version__ = '0.3.1'
 __all__ = ['Runtime', 'write_report']
 
 

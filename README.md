@@ -13,7 +13,7 @@ Coursail 是一个嵌入 Python 的数据采集运行时。用普通函数写采
 从 [GitHub Releases](https://github.com/Qujiajun1030/Coursail/releases) 下载与你的系统匹配的 `.whl`，在**源码仓库之外**的空目录安装。使用常规 CPython 3.11+，不需要 Rust 或 Node.js。下面以 Windows x64 为例：
 
 ```sh
-python -m pip install ./coursail-0.3.0-cp311-abi3-win_amd64.whl
+python -m pip install ./coursail-0.3.1-cp311-abi3-win_amd64.whl
 coursail demo --lang zh
 ```
 

@@ -152,6 +152,28 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GH_REPO/commits/tags/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          ref="refs/tags/$GITHUB_REF_NAME"
+          # An annotated tag has two IDs: the tag object and the peeled commit.
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GH_REPO.git" "$ref" "$ref^{}" > ../refs.txt
+          if ! awk -v expected="$GITHUB_SHA" '$1 == expected { found=1 } END { exit !found }' ../refs.txt; then
+            echo '::error::Release tag no longer matches the tested revision'
+            exit 1
+          fi
+          {
+            echo '### ⛵ Try the offline bookshop · 体验离线书店'
+            echo 'Standard CPython 3.11+ · Windows x64 / Linux x64 (glibc 2.28+) / macOS Apple Silicon.'
+            echo 'Choose one command for your platform. No Rust or Node.js required. 根据系统选择一条安装命令。'
+            for wheel in ./coursail-*.whl; do
+              file=${wheel#./}
+              printf '\n**%s**\n\n```sh\npython -m pip install "%s/%s/releases/download/%s/%s"\n```\n' \
+                "${file##*-}" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_REF_NAME" "$file"
+            done
+            echo '### Run · 运行'
+            echo '```sh'
+            echo 'python -m coursail demo'
+            echo 'python -m coursail demo --lang zh'
+            echo '```'
+            echo 'The first timeout is intentional. Open the HTML report to see the recovery and price change. 首次超时是演示的一部分，打开报告查看续采和价格变化。'
+          } > ../notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file ../notes.md \
             --title "Coursail $GITHUB_REF_NAME" ./*.whl SHA256SUMS
