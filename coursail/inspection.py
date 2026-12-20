@@ -63,6 +63,13 @@ class Snapshots:
             self.root.mkdir(parents=True, exist_ok=True)
         self._file_limit = 4 * ((max_bytes + 2) // 3) + 8192
 
+    @staticmethod
+    def validate(request):
+        """Check the prepared request after hooks and before any network activity."""
+        _public_get(request.url, request.method, request.headers)
+        if request.body is not None:
+            raise SnapshotError('Snapshot GET must not contain a body')
+
     def save(self, response, *, url=None, method=None, headers=None):
         if not self.recording:
             raise SnapshotError('Recording is disabled')
@@ -70,9 +77,9 @@ class Snapshots:
         url = url or getattr(request, 'url', None) or response.url
         key = _public_get(url, method or getattr(request, 'method', None), headers)
         if request is not None:
-            _public_get(request.url, request.method, request.headers)
-            if request.url != url or request.body is not None:
-                raise SnapshotError('GET URL mismatch or request body present')
+            self.validate(request)
+            if request.url != url:
+                raise SnapshotError('GET URL mismatch')
         if response.history or (response.url and response.url != url) or response.is_redirect:
             raise SnapshotError('Redirects cannot be replayed as an exact URL')
         control = response.headers.get('Cache-Control', '').lower()
