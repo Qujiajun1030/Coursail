@@ -1,0 +1,9 @@
+.flux/
+__pycache__/
+*.dll
+*.dylib
+*.so
+*.pdb
+/tmp*/
+.venv/
+.env
