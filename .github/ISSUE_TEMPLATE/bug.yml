@@ -1,0 +1,39 @@
+name: "🐞 问题报告 / Bug report"
+description: "用最小示例复现异常行为。 / Reproduce unexpected behavior with a small example."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎用中文或英文。请使用虚构数据，不要上传凭据、Cookie、请求头、私人链接、个人路径、数据库或运行目录。
+
+        Chinese or English is welcome. Use synthetic data. Never post credentials, cookies, headers, private URLs, personal paths, databases or run directories.
+  - type: input
+    id: environment
+    attributes:
+      label: "运行环境 / Environment"
+      description: "Coursail 版本或提交号、系统、Python 版本、安装方式 / Coursail version or commit, OS, Python and installation method"
+      placeholder: "0.3.0 · Python 3.12 · Windows · wheel"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "最小复现 / Minimal reproduction"
+      description: "提供最短脚本、虚构输入与执行步骤。续采问题请注明中断点。 / Include a tiny script, synthetic input and steps. For recovery issues, specify where execution stopped."
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: "预期与实际结果 / Expected vs. actual results"
+      placeholder: |
+        预期 / Expected:
+        实际 / Actual:
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "脱敏诊断片段 / Redacted diagnostics"
+      description: "可选：只贴相关报错或 `coursail doctor --json` 的脱敏片段。 / Optional: share only relevant, redacted errors or excerpts from `coursail doctor --json`."
+      render: text

@@ -1,101 +1,92 @@
-# ⛵ Coursail
+<p align="center"><img src="docs/assets/hero.svg" width="100%" alt="Coursail — Data collection that picks up where you left off."></p>
 
-[简体中文](README.md) · **English**
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong> · <a href="https://github.com/Qujiajun1030/Coursail/releases">Downloads</a> · <a href="GUIDE.en.md">Developer guide</a> · <a href="skills/coursail/SKILL.md">Agent Skill</a></p>
 
-**Coursail is a capability-oriented data collection framework built around Rust and designed for AI agents.**
+# ⛵ Retry the three failed articles, not all 100.
 
-> Empower AI with capabilities, not constraints.
+Coursail embeds resumable data collection in ordinary Python scripts. Rust handles HTTP transport, work claims and transactional writes. **No Spider class, background service or AI API key required.**
 
-Write ordinary Python functions to decide what to collect and how. Combine HTTP requests, concurrent scheduling, JavaScript calls, and storage as needed. Coursail saves progress and reports which records changed and which jobs failed.
+If three articles fail, run the same script again to finish those three. Once the batch closes, the next run can check for changes.
 
-No Spider class or background service is required. A unit of work can fetch a listing page or combine results from several APIs. If the process stops, rerun the same script to pick up unfinished work.
+## 🚀 Try a real recovery offline
 
-**0.2 preview** · [Offline demo](demo.py) · [Hacker News example](hn.py) · [Agent guide](skills/coursail/SKILL.md) · [Recovery tests](test_reliability.py)
-
-## 🚀 Run from source
-
-Use CPython 3.11+. With the Windows x64 wheel, install outside the checkout using `python -m pip install ./coursail-0.2.0-cp311-abi3-win_amd64.whl`. No Rust compiler is needed for that path. Source builds require stable Rust, a C compiler and linker, and on Linux, OpenSSL development files and pkg-config. The offline demo, JavaScript bridge, and full test suite also need Node.js 20+. Coursail is not on PyPI.
+Download the matching wheel from [GitHub Releases](https://github.com/Qujiajun1030/Coursail/releases). Install it in an empty folder **outside the checkout** with standard CPython 3.11+. No Rust or Node.js needed. For Windows x64:
 
 ```sh
-git clone https://github.com/Qujiajun1030/Coursail.git
-cd Coursail
-python -m pip install -r requirements.txt
-python build.py
-python -m pip install -r requirements-formats.txt
-python demo.py
-python demo.py --add
-python demo.py --add
-python -m unittest -v
+python -m pip install ./coursail-0.3.0-cp311-abi3-win_amd64.whl
+coursail demo
 ```
 
-With fresh state, the three demo runs insert **3, 1, then 0** records. The catalogue is local; the asynchronous Node function is real. The HTTP tests use a loopback server. For a live example, `python hn.py` reads the first 100 positions on the Hacker News top list and looks up authors. Timestamps are Unix seconds. Respect the source's access rules.
+On Linux x64 (glibc 2.28+) or Apple Silicon, substitute the `manylinux` or `macosx…arm64` filename. If the command isn't on PATH, use `python -m coursail demo`. No matching wheel? [Build from source](GUIDE.en.md). Not on PyPI yet.
 
-## 🧩 Write a resumable collector
+```text
+Coursail  /  Offline bookshop
+01  Collect   2 saved, 1 simulated timeout
+02  Resume    Only the failed book ran again. 3 saved in this batch.
+03  Refresh   1 new, 1 updated, 2 unchanged
+```
 
-Save this in the repository root and run it twice. The first run writes three records. The next skips known IDs. No network or Node.js required.
+The timeout is intentional. The queue, SQLite transactions and recovery are real. Each demo creates a fresh directory with **a complete four-book CSV** and **a standalone HTML report**.
+
+<p align="center"><img src="docs/assets/report-en.png" width="680" alt="Three actual runs: an interrupted collection, a successful recovery and an incremental refresh"></p>
+
+## 🛠️ Start with an editable collector
+
+```sh
+coursail init my-books
+python my-books/collect.py
+```
+
+Change the price **18 to 19** in `my-books/books.html` and rerun. Expect `updated: 1` and `unchanged: 2`. Swap the [local source](coursail/starter.py) for a page you have permission to collect. The CLI won't overwrite an existing folder.
+
+Already have a script? This example runs without a network connection:
 
 ```python
 from coursail import Runtime
 
-with Runtime('sample', version='1', concurrency=4, retries=1) as run:
-    rows = run.dataset('rows', key='id', required=['name'])
+with Runtime('library') as run:
+    books = run.dataset('books', required=['title'])
 
     @run.worker
-    def detail(i):
-        rows.put({'id': i, 'name': f'item {i}'})
+    def detail(book_id):
+        books.put({'id': book_id, 'title': f'Logbook {book_id}'})
 
     def listing(_):
-        for i in range(3):
-            if not rows.exists(i):
-                run.submit(detail, i)
+        for book_id in books.missing([1, 2, 3]):
+            run.submit(detail, book_id)
 
     run.start(listing)
+    books.export(run.output / 'all.csv')
 
-print(run.output, run.report)
+print(run.report['status'], run.output / 'report.html')
 ```
 
-## 🤖 API notes for agents
+Use `missing()` to discover new IDs only. To detect edits, fetch known records again with the same key. **Automatic JSONL contains batch changes. `export()` writes the full dataset.**
 
-- **Execution.** One context is one run. Call `start(fn, value=None)` at most once; it blocks until the queue drains. The entry function registers automatically. Decorate other workers with `@run.worker`. Give each a unique name and one JSON argument (string object keys). Workers must be synchronous and return `None`, not generators or coroutines. For direct writes, use `rows.put` without `start`.
-- **Scheduling.** `run.submit(fn, value, key=..., priority=0)` takes effect when the parent commits. Deduplication uses batch, function name, and key (default: entire input). Higher priority runs first. `run.skip(reason)` discards staged changes and marks the work skipped. `run.inc(name)` and `run.event(name, **fields)` record attempts immediately, even on rollback. Keep sensitive fields out of telemetry.
-- **Records.** `rows.put(dict)` and `rows.extend(records)` require a non-null key and required fields. Canonical JSON comparison distinguishes inserts, updates, and unchanged records. Last commit wins for concurrent writes to the same key. `exists` sees committed records only. To detect updates, fetch known IDs again as in [hn.py](hn.py).
-- **Cursors.** Read `run.cursor('since', default=0)` and stage `run.checkpoint('since', next_value)`. Use one sequential writer per cursor. A worker's records, cursor, child submissions, and completion marker commit together. Dispatching children does not mean they have finished. Split large inputs into pages: staged changes live in memory. Direct writes commit separately.
-- **HTTP.** Use `run.http.configure(base_url='https://example.org/', allowed_hosts=['example.org'], retries=2, rate_limit=5)` before requesting. GET, POST, PUT, PATCH and DELETE are supported. GET/HEAD retry by default. Redirects are off unless explicitly allowed for same-origin GET/HEAD. Use `session()` for isolated cookies and `download(url, path, sha256=...)` for streamed files. Cache only public stateless GETs.
-- **JavaScript.** `run.bridge.load('./parser.cjs').normalize(value)` uses a persistent Node process per runtime. Promises, binary data and batches are supported. Only load trusted local modules. See [bridge](docs/bridge.md).
-- **Parse and export.** Use `response.css('h1').text()`, `response.xpath('//a/@href').all()`, `response.jsonpath('$.items[*]')` and `rows.export('all.csv')`. Excel and Parquet require optional dependencies. See [formats](docs/formats.md).
-- **Trials.** `test=True` and `replay=directory` use a separate trial database. Defaults: 5 SDK network requests, 20 attempted record writes in committed buffers, 60 seconds cooperative time limit. These do not constrain external libraries. `record=directory` stores public GET bodies without automatic body redaction. Replay misses fail without live fallback. See [snapshots](docs/inspection.md).
-- **Quality.** `run.dataset('articles', schema={'title':str}, required=['title'], min_records=1, on_invalid='isolate')` checks exported changes and stores rejected records locally. `skip` stores diagnostics only; default `raise` rolls back that work. Use zero as the minimum when unchanged runs are expected.
-- **Operations.** Use `run.parallel.map` for bounded non-durable maps, `run.stats()` for live counts, `run.failures()` for diagnostics, `run.span('parse')` for timing, and `run.registry.discover()` for capability descriptions. Limit staged operations to `max_buffer` (default 10,000) per worker. Split larger inputs by page.
+## 🧭 Pick the right tool
 
-## 🔄 Recovery and reports
-
-Back up `.flux` before upgrading. Rebuild with `python build.py`. The old `from flux import Runtime` import still works. On first use, older databases get a diagnostic column and a rejection table. For changing inputs, pass a stable `resume_key` to `run.start` and never reuse that key for unrelated queries.
-
-State lives in `.flux/<name>/state.sqlite` under the working directory. Only one run may use that location at a time. After retries are exhausted, other work continues. With `resume=True` (default), the next invocation retries unfinished and failed work from the open batch. A successful batch closes; the next invocation starts a new one. Recovery checks the entry point, initial input, handler names, required fields, and `version`. Bump the version manually when logic changes. `resume=False` abandons pending work but keeps records and cursors. Change `root` or the name for full isolation.
-
-Workers can run more than once. Atomicity covers internal SQLite writes, **not external side effects**. Each normal exit produces `runs/<id>/report.json`, `events.jsonl`, and one change file per dataset. A hard exit may leave no report. After recovery, JSONL includes changes across the batch (last record per key). `data` counts writes during this invocation; `exported` counts output rows. Check `status`, `work.failed`, `work.skipped`, and events. Verify source coverage separately. Old batches are not pruned automatically.
-
-### Which records should I fetch?
-
-| Goal | Strategy | Trade-off |
-| --- | --- | --- |
-| Discover new IDs | Check `rows.exists(id)` before submitting detail work | Saves requests but misses changes to known records |
-| Track changes | Fetch details and write every record with the same key | Detects edits; unchanged rows stay out of the export |
-| Continue an ordered feed | Persist a source-provided cursor alongside page records | Requires a stable cursor and a single writer |
-
-To verify recovery locally, run `python -m unittest -v test_flux.Tests.test_hard_exit`. The test terminates a child process during item 2. Item 1 stays committed; item 2 runs again and dispatches item 3. The resumed run inserts two records, but the batch export contains all three.
-
-### Troubleshooting
-
-| Symptom | What to check |
+| What you need | Where to start |
 | --- | --- |
-| Native library missing | Run `python build.py` from the repository root, then restart Python. |
-| Empty JSONL | Check `data`, `business`, and `work.failed` in the report. An empty change set can be correct. |
-| Incompatible pending work | Restore the original script and inputs to finish the batch, or use a different `root` to start in isolation. |
-| Database locked | Check for another run with the same name and state directory. |
+| One request and a JSON response | Requests is enough |
+| Existing spiders, pipelines or middleware | Stay with Scrapy; Coursail isn't API-compatible |
+| Persistent work, recovery and change tracking in a Python script | Use Coursail's `Runtime`, `worker` and `dataset` |
+| An AI assistant to build and verify a collector | Provide the [Skill](skills/coursail/SKILL.md), trial mode, fixtures and JSON diagnostics |
 
-## 🛠️ Implementation status
+### Explore
 
-Version 0.2 runs work concurrently on one computer or server. It does not distribute a batch across multiple machines.
+- [Hacker News collector](hn.py) combines ranking, story and author data. [Node example](demo.py) reuses a local JavaScript module.
+- [Developer guide](GUIDE.en.md) covers HTTP limits, CSS, XPath, JSONPath, CSV, Excel, Parquet, snapshot replay and recovery semantics.
+- [Hard-exit test](test_flux.py) terminates a child process. [Local benchmark](benchmark.py) checks duplicate links, incremental requests and durable writes.
+- Run `coursail doctor` to check the installation. Combine reports with `coursail report RUN_DIR_1 RUN_DIR_2 -o history.html` in chronological order. Set `html=None` on `Runtime` to disable automatic HTML.
 
-The [Rust kernel](native/src/lib.rs) provides Tokio/reqwest HTTP transport, transactional SQLite writes, work claims, concurrency slots, retry decisions and settlement via PyO3. The [Python SDK](coursail/runtime.py) handles worker threads, database initialization and reads, exports, and Node process management. This is not a drop-in Scrapy replacement; comparative throughput has not been established.
+## 🤖 A prompt for your coding assistant
+
+> Read the Coursail Skill and run `coursail describe`. Start with `coursail init` and verify locally. Adapt it to the permitted public source I specify, track price changes by ID and use `test=True` for a bounded trial. Deliver the full CSV, HTML report and rerun command. Explain failures, skipped work and any gaps in coverage.
+
+Trial mode isolates internal state. Defaults are 5 SDK requests, 20 record writes and a cooperative 60-second limit. **Not a sandbox.** External actions can repeat. Snapshot bodies are not automatically redacted. Respect source permissions, terms and rate limits.
+
+## 🌊 Help shape Coursail
+
+Today Coursail runs on a single machine. If it saved you a restart, consider a ⭐ or [tell us what got in the way](https://github.com/Qujiajun1030/Coursail/issues/new/choose).
+
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Build status](https://github.com/Qujiajun1030/Coursail/actions/workflows/ci.yml) · [Releases](https://github.com/Qujiajun1030/Coursail/releases)

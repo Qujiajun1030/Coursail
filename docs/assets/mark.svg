@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Coursail</title>
+  <defs>
+    <linearGradient id="sea" x2=".8" y2="1"><stop stop-color="#062438"/><stop offset="1" stop-color="#126577"/></linearGradient>
+    <linearGradient id="canvas" x2=".65" y2="1"><stop stop-color="#fffcef"/><stop offset="1" stop-color="#98eadb"/></linearGradient>
+    <clipPath id="edge"><rect x="2" y="2" width="124" height="124" rx="29"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <path fill="url(#sea)" d="M0 0H128V128H0Z"/>
+    <circle cx="93" cy="37" r="13" fill="#ffc674"/>
+    <path d="M63 16Q53 49 17 80Q41 70 63 79Z" fill="url(#canvas)"/>
+    <path d="M63 16Q47 64 17 80Q41 70 63 79Q49 64 63 16" fill="#67cbbc"/>
+    <path d="M70 36Q93 54 108 79Q89 71 70 79Z" fill="#fffbea"/>
+    <path d="M70 36Q87 57 70 79Q89 71 108 79Q95 56 70 36" fill="#81e1cf"/>
+    <path d="M13 84Q60 92 115 84Q94 110 45 105Q25 102 13 84" fill="#082a40"/>
+    <path d="M13 84Q60 92 115 84L108 91Q62 98 20 91Z" fill="#ffbf70"/>
+    <path d="M0 96Q21 91 59 101T128 94V128H0Z" fill="#5bdbca"/>
+    <path d="M0 102Q20 96 58 107T128 100V128H0Z" fill="#12677a"/>
+    <path d="M0 110Q19 102 52 113T128 108V128H0Z" fill="#09394e"/>
+    <path d="M29 26Q30 33 36 34Q30 35 29 42Q28 35 22 34Q28 33 29 26" fill="#bdf6e9"/>
+  </g>
+  <rect x="2" y="2" width="124" height="124" rx="29" fill="none" stroke="#46828b" stroke-width="2"/>
+</svg>
