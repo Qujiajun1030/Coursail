@@ -10,14 +10,33 @@ If three articles fail, run the same script again to finish those three. Once th
 
 ## 🚀 Try a real recovery offline
 
-Download the matching wheel from [GitHub Releases](https://github.com/Qujiajun1030/Coursail/releases). Install it in an empty folder **outside the checkout** with standard CPython 3.11+. No Rust or Node.js needed. For Windows x64:
+Use standard CPython 3.11+ **outside the checkout**. Choose one command for your platform. No Rust or Node.js needed.
+
+**Windows x64**
 
 ```sh
-python -m pip install ./coursail-0.3.1-cp311-abi3-win_amd64.whl
-coursail demo
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-win_amd64.whl"
 ```
 
-On Linux x64 (glibc 2.28+) or Apple Silicon, substitute the `manylinux` or `macosx…arm64` filename. If the command isn't on PATH, use `python -m coursail demo`. No matching wheel? [Build from source](GUIDE.en.md). Not on PyPI yet.
+<details><summary><b>Linux x64 (glibc 2.28+) and macOS 11+ (Apple Silicon)</b></summary>
+
+```sh
+# Linux x64
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-manylinux_2_28_x86_64.whl"
+
+# macOS arm64
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-macosx_11_0_arm64.whl"
+```
+
+</details>
+
+**Run the offline demo**
+
+```sh
+python -m coursail demo
+```
+
+[Downloads and checksums](https://github.com/Qujiajun1030/Coursail/releases/tag/v0.3.1) · [Build from source](GUIDE.en.md). Not on PyPI yet. Use `python -m coursail` anywhere you see `coursail` below.
 
 ```text
 Coursail  /  Offline bookshop

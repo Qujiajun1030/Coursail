@@ -10,14 +10,33 @@ Coursail 是一个嵌入 Python 的数据采集运行时。用普通函数写采
 
 ## 🚀 先试一次断点续采
 
-从 [GitHub Releases](https://github.com/Qujiajun1030/Coursail/releases) 下载与你的系统匹配的 `.whl`，在**源码仓库之外**的空目录安装。使用常规 CPython 3.11+，不需要 Rust 或 Node.js。下面以 Windows x64 为例：
+使用常规 CPython 3.11+，在**源码仓库之外**打开终端。复制对应系统的安装命令，不需要 Rust 或 Node.js。
+
+**Windows x64**
 
 ```sh
-python -m pip install ./coursail-0.3.1-cp311-abi3-win_amd64.whl
-coursail demo --lang zh
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-win_amd64.whl"
 ```
 
-Linux x64（glibc 2.28+）选 `manylinux`，Apple Silicon 选 `macosx…arm64`，替换上面的文件名。找不到 `coursail` 命令？试试 `python -m coursail demo --lang zh`。没有匹配的包时请看[源码构建](GUIDE.md)。项目尚未发布到 PyPI。
+<details><summary><b>Linux x64（glibc 2.28+）和 macOS 11+（Apple Silicon）</b></summary>
+
+```sh
+# Linux x64
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-manylinux_2_28_x86_64.whl"
+
+# macOS arm64
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-macosx_11_0_arm64.whl"
+```
+
+</details>
+
+**运行离线演示**
+
+```sh
+python -m coursail demo --lang zh
+```
+
+[下载文件与 SHA256](https://github.com/Qujiajun1030/Coursail/releases/tag/v0.3.1) · [其他平台从源码构建](GUIDE.md)。尚未发布到 PyPI。所有 `coursail` 命令都可以改用 `python -m coursail`。
 
 ```text
 Coursail  /  离线书店
