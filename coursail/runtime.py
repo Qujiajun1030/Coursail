@@ -12,11 +12,8 @@ from inspect import iscoroutine, iscoroutinefunction, isasyncgenfunction, isgene
 from pathlib import Path
 
 from ._native import Controller, Store
-from .bridge import Bridge
-from .capabilities import Http
+from .toolkit import Parallel, _attach
 from .data import Dataset, checked, cursor_value, diagnostic, encode
-from .formats import parse
-from .inspection import Registry, Snapshots
 from .report import write_report
 
 
@@ -26,30 +23,6 @@ class Skip(Exception):
 
 class BudgetExceeded(RuntimeError):
     retryable = False
-
-
-class Parallel:
-    """Bounded, ordered in-memory mapping, separate from durable workers."""
-    def __init__(self, limit):
-        self.limit = limit
-
-    def map(self, fn, inputs, *, concurrency=None):
-        from collections import deque
-        limit = self.limit if concurrency is None else concurrency
-        if not 1 <= limit <= self.limit:
-            raise ValueError('Concurrency must fit runtime limit')
-        with ThreadPoolExecutor(limit) as pool:
-            queue = deque()
-            for item in inputs:
-                queue.append(pool.submit(fn, item))
-                if len(queue) >= limit:
-                    yield queue.popleft().result()
-            for job in queue:
-                yield job.result()
-
-    def each(self, fn, inputs, *, concurrency=None):
-        for _ in self.map(fn, inputs, concurrency=concurrency):
-            pass
 
 
 class Runtime:
@@ -93,13 +66,7 @@ class Runtime:
         self.max_seconds = 60 if self.test and max_seconds is None else max_seconds
         if self.test and max_requests is None:
             max_requests = 5
-        self.registry = Registry()
-        self.http = self.registry.register('http', Http(snapshots=Snapshots(record=record, replay=replay),
-                                                    max_requests=max_requests, check=self._check,
-                                                    emit=self.event), description='HTTP client')
-        self.bridge = self.registry.register('bridge', Bridge(), description='Persistent Node.js worker')
-        self.parse = self.registry.register('parse', parse, description='HTML, XML and JSONPath')
-        self.parallel = self.registry.register('parallel', Parallel(concurrency), description='Non-durable bounded map')
+        _attach(self, concurrency, max_requests, record, replay, self._check, self.event)
         self.registry.register('runtime', self, methods=['dataset','submit','worker','start','cursor','checkpoint',
                                                         'event','span','stats','failures','pending','cancel'])
 

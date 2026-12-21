@@ -91,6 +91,9 @@ class Response(requests.Response):
 
 class Http:
     def __init__(self, *, snapshots=None, max_requests=None, check=None, parent=None, emit=None, **options):
+        if max_requests is not None and (type(max_requests) is not int or max_requests < 0):
+            raise ValueError('max_requests must be a nonnegative integer')
+        self._closed = False
         self.snapshots = snapshots or Snapshots()
         self.parent = parent
         self.emit = parent.emit if parent else emit
@@ -127,6 +130,8 @@ class Http:
         return self
 
     def client(self, **options):
+        if self._closed:
+            raise RuntimeError('HTTP client is closed')
         options.setdefault('allowed_hosts', self.allowed)
         options['rate_limit'] = min(self.rate, options.get('rate_limit',self.rate))
         options['max_bytes'] = min(self.max_bytes, options.get('max_bytes',self.max_bytes))
@@ -167,6 +172,8 @@ class Http:
 
     def _request(self, method, url, destination, *, params=None, headers=None, json=None, data=None, files=None,
                  cache=False, timeout=None, max_bytes=None, redirects=0, retries=None, raise_for_status=True):
+        if self._closed:
+            raise RuntimeError('HTTP client is closed')
         self.check()
         method = method.upper()
         if method not in {'HEAD','GET','POST','PATCH','PUT','DELETE','OPTIONS'}:
@@ -377,7 +384,16 @@ class Http:
             tmp.unlink(missing_ok=True)
         return path
 
+    def __enter__(self):
+        if self._closed:
+            raise RuntimeError('HTTP client is closed')
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
     def close(self):
+        self._closed = True
         for child in self.children:
             child.close()
         self.children.clear()

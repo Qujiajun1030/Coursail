@@ -1,0 +1,11 @@
+[package]
+name = "coursail-core"
+version = "0.4.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "http2", "cookies", "gzip", "deflate", "brotli", "multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync"] }
+serde_json = "1"

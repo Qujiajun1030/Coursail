@@ -28,7 +28,8 @@ jobs:
           from pathlib import Path
           version = tomllib.loads(Path('pyproject.toml').read_text('utf-8'))['project']['version']
           crate = tomllib.loads(Path('native/Cargo.toml').read_text('utf-8'))['package']['version']
-          if version != crate:
+          core = tomllib.loads(Path('core/Cargo.toml').read_text('utf-8'))['package']['version']
+          if version != crate or version != core:
               raise SystemExit('Python and Rust package versions differ')
           if os.environ['GITHUB_REF_TYPE'] == 'tag':
               tag = os.environ['GITHUB_REF_NAME']
@@ -39,6 +40,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libssl-dev pkg-config
           cargo fmt --all --check
+          cargo test --locked -p coursail-core
+          if cargo tree --locked -p coursail-core | grep -w pyo3; then exit 1; fi
           PYO3_PYTHON="$(command -v python)" cargo test --workspace --locked
 
   wheels:
@@ -87,11 +90,13 @@ jobs:
           [[ ${#wheel[@]} == 1 && -f ${wheel[0]} ]]
           mkdir "$RUNNER_TEMP/coursail-test"
           cp "${wheel[0]}" test*.py parser.cjs requirements-formats.txt "$RUNNER_TEMP/coursail-test/"
+          cp -r evaluation "$RUNNER_TEMP/coursail-test/"
           cd "$RUNNER_TEMP/coursail-test"
           python -m venv check
           export PATH="$PWD/check/Scripts:$PWD/check/bin:$PATH"
           python -m pip install ./coursail-*.whl
           python -m pip check
+          python -I evaluation/run.py stdlib coursail
           python -I -m coursail demo --json > demo.json
           python -I - <<'PY'
           import json
@@ -160,7 +165,8 @@ jobs:
             exit 1
           fi
           {
-            echo '### ⛵ Try the offline bookshop · 体验离线书店'
+            echo '### ⛵ Composable collection tools for AI agents · 自由组合采集能力'
+            echo 'Use parse and export_records directly, combine tools in Toolkit, or add durable work with Runtime. Rust transport, queue and storage now live in a standalone crate.'
             echo 'Standard CPython 3.11+ · Windows x64 / Linux x64 (glibc 2.28+) / macOS Apple Silicon.'
             echo 'Choose one command for your platform. No Rust or Node.js required. 根据系统选择一条安装命令。'
             for wheel in ./coursail-*.whl; do
@@ -170,10 +176,10 @@ jobs:
             done
             echo '### Run · 运行'
             echo '```sh'
-            echo 'python -m coursail demo'
-            echo 'python -m coursail demo --lang zh'
+            echo 'python -m coursail describe --list'
+            echo 'python -m coursail describe parse'
             echo '```'
-            echo 'The first timeout is intentional. Open the HTML report to see the recovery and price change. 首次超时是演示的一部分，打开报告查看续采和价格变化。'
+            echo 'See the README for offline examples. 直接运行首页示例即可验证解析与并发。'
           } > ../notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file ../notes.md \
             --title "Coursail $GITHUB_REF_NAME" ./*.whl SHA256SUMS

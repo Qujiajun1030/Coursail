@@ -25,7 +25,10 @@ def doctor():
                 machine=platform.machine(), status='ready' if ready else 'incomplete', checks=checks)
 
 
-def describe():
+def describe(name=None, *, compact=False):
+    if name or compact:
+        from .catalog import lookup
+        return lookup(name)
     from . import Runtime
     run = Runtime('describe')
     with run.registry as registry:
@@ -62,19 +65,23 @@ def render(inputs, output, language):
 
 
 def parser():
-    cli = argparse.ArgumentParser(prog='coursail', description='Resumable data collection for Python and AI agents.')
+    cli = argparse.ArgumentParser(prog='coursail', description='Composable data collection capabilities for AI agents.')
     cli.add_argument('--version', action='version', version='Coursail ' + __version__)
     commands = cli.add_subparsers(dest='command')
     for name, help_text in [('demo', 'Run an offline failure, recovery and update'),
                             ('init', 'Create an editable offline Python collector'),
                             ('doctor', 'Check the native engine and dependencies'),
                             ('report', 'Turn one or more run reports into offline HTML'),
-                            ('describe', 'Print the machine-readable SDK contract')]:
+                             ('describe', 'Print the machine-readable SDK contract')]:
         cmd = commands.add_parser(name, help=help_text, description=help_text)
         cmd.add_argument('--json', action='store_true', help='Write JSON for scripts and agents')
         if name in ('demo', 'report'):
             cmd.add_argument('--lang', choices=['zh', 'en'], default='en', help='Language of the HTML and summary')
-        if name == 'demo':
+        if name == 'describe':
+            group = cmd.add_mutually_exclusive_group()
+            group.add_argument('capability', nargs='?', help='One capability, e.g. parse or http')
+            group.add_argument('--list', action='store_true', help='Summaries only')
+        elif name == 'demo':
             cmd.add_argument('-o', '--output', type=Path, help='New directory (default: unique local folder)')
         elif name == 'init':
             cmd.add_argument('directory', type=Path, nargs='?', default=Path('my-collector'))
@@ -91,14 +98,14 @@ def main(argv=None):
     lines = []
     try:
         if command == 'describe':
-            data = describe()
+            data = describe(getattr(args, 'capability', None), compact=getattr(args, 'list', False))
         elif command == 'doctor':
             data = doctor()
             lines.append(f"Coursail {__version__}  |  Python {data['python']}  |  {data['platform']} {data['machine']}")
             for item in data['checks']:
                 state = 'ok' if item['available'] else ('optional' if item['optional'] else 'MISSING')
                 lines.append(f"  {item['name']:<22} {state}")
-            lines.append('Ready. Try: coursail demo' if data['status'] == 'ready' else
+            lines.append('Ready. Try: coursail describe --list' if data['status'] == 'ready' else
                          'Install a matching wheel outside the checkout, or install requirements and run python build.py.')
         elif command == 'init':
             data = init(args.directory)
