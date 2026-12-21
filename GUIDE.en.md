@@ -6,11 +6,9 @@
 
 > Empower AI with capabilities, not constraints.
 
-Write ordinary Python functions to decide what to collect and how. Combine HTTP requests, concurrent scheduling, JavaScript calls, and storage as needed. Coursail saves progress and reports which records changed and which jobs failed.
+Import `parse`, `export_records`, `Http`, `Bridge` or `Parallel` directly. Use `Toolkit` to manage tools together. The persistence examples below use `Runtime`. See [architecture](docs/architecture.md).
 
-No Spider class or background service is required. A unit of work can fetch a listing page or combine results from several APIs. If the process stops, rerun the same script to pick up unfinished work.
-
-**0.3** · [Node demo](demo.py) · [Hacker News example](hn.py) · [Agent guide](skills/coursail/SKILL.md) · [Recovery tests](test_reliability.py)
+**0.4** · [Node demo](demo.py) · [Hacker News example](hn.py) · [Agent guide](skills/coursail/SKILL.md) · [Recovery tests](test_reliability.py)
 
 ## 🚀 Run from source
 
@@ -62,7 +60,7 @@ print(run.output, run.report)
 - **Records.** `rows.put(dict)` and `rows.extend(records)` require a non-null key and required fields. Canonical JSON comparison distinguishes inserts, updates, and unchanged records. Last commit wins for concurrent writes to the same key. `exists` sees committed records only. To detect updates, fetch known IDs again as in [hn.py](hn.py).
 - **Cursors.** Read `run.cursor('since', default=0)` and stage `run.checkpoint('since', next_value)`. Use one sequential writer per cursor. A worker's records, cursor, child submissions, and completion marker commit together. Dispatching children does not mean they have finished. Split large inputs into pages: staged changes live in memory. Direct writes commit separately.
 - **HTTP.** Use `run.http.configure(base_url='https://example.org/', allowed_hosts=['example.org'], retries=2, rate_limit=5)` before requesting. GET, POST, PUT, PATCH and DELETE are supported. GET/HEAD retry by default. Redirects are off unless explicitly allowed for same-origin GET/HEAD. Use `session()` for isolated cookies and `download(url, path, sha256=...)` for streamed files. Cache only public stateless GETs.
-- **JavaScript.** `run.bridge.load('./parser.cjs').normalize(value)` uses a persistent Node process per runtime. Promises, binary data and batches are supported. Only load trusted local modules. See [bridge](docs/bridge.md).
+- **JavaScript.** `run.bridge.load('./parser.cjs').normalize(1, ' Sea ')` uses a persistent Node process per runtime. Promises, binary data and batches are supported. Only load trusted local modules. See [bridge](docs/bridge.md).
 - **Parse and export.** Use `response.css('h1').text()`, `response.xpath('//a/@href').all()`, `response.jsonpath('$.items[*]')` and `rows.export('all.csv')`. Excel and Parquet require optional dependencies. See [formats](docs/formats.md).
 - **Trials.** `test=True` and `replay=directory` use a separate trial database. Defaults: 5 SDK network requests, 20 attempted record writes in committed buffers, 60 seconds cooperative time limit. These do not constrain external libraries. `record=directory` stores public GET bodies without automatic body redaction. Replay misses fail without live fallback. See [snapshots](docs/inspection.md).
 - **Quality.** `run.dataset('articles', schema={'title':str}, required=['title'], min_records=1, on_invalid='isolate')` checks exported changes and stores rejected records locally. `skip` stores diagnostics only; default `raise` rolls back that work. Use zero as the minimum when unchanged runs are expected.
@@ -97,6 +95,6 @@ To verify recovery locally, run `python -m unittest -v test_flux.Tests.test_hard
 
 ## 🛠️ Implementation status
 
-Version 0.3 runs work concurrently on one computer or server. It does not distribute a batch across multiple machines.
+Version 0.4 runs work concurrently on one computer or server. It does not distribute a batch across multiple machines.
 
-The [Rust kernel](native/src/lib.rs) provides Tokio/reqwest HTTP transport, transactional SQLite writes, work claims, concurrency slots, retry decisions and settlement via PyO3. The [Python SDK](coursail/runtime.py) handles worker threads, database initialization and reads, exports, and Node process management. This is not a drop-in Scrapy replacement; comparative throughput has not been established.
+The [Rust kernel](core/src/lib.rs) provides Tokio/reqwest HTTP transport, transactional SQLite writes, work claims, concurrency slots, retry decisions and settlement via PyO3. The [Python SDK](coursail/runtime.py) handles worker threads, database initialization and reads, exports, and Node process management. This is not a drop-in Scrapy replacement; comparative throughput has not been established.

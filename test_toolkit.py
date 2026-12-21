@@ -67,6 +67,7 @@ class Tools(unittest.TestCase):
             compile(entry['example'], name, 'exec')
             self.assertTrue(entry['signatures'])
         self.assertEqual(json.loads(call('parse').stdout), lookup('parse'))
+        self.assertIn('Selection.links', lookup('parse')['signatures'])
         self.assertIn('max_bytes', lookup('http')['signatures']['request_options'])
         self.assertEqual(json.loads(call('unknown').stdout)['status'], 'error')
 

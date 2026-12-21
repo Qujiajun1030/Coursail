@@ -1,64 +1,88 @@
-<p align="center"><img src="docs/assets/hero.svg" width="100%" alt="Coursail — Data collection that picks up where you left off."></p>
+<p align="center"><img src="docs/assets/hero.svg" width="100%" alt="Coursail — Data collection tools for AI agents and Python."></p>
 
-<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong> · <a href="https://github.com/Qujiajun1030/Coursail/releases">Downloads</a> · <a href="GUIDE.en.md">Developer guide</a> · <a href="skills/coursail/SKILL.md">Agent Skill</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong> · <a href="GUIDE.en.md">Developer guide</a> · <a href="skills/coursail/SKILL.md">Agent Skill</a> · <a href="docs/architecture.md">Architecture</a> · <a href="evaluation/README.md">Evaluation</a></p>
 
-# ⛵ Retry the three failed articles, not all 100.
+# ⛵ Data collection tools your AI agent can combine
 
-Coursail embeds resumable data collection in ordinary Python scripts. Rust handles HTTP transport, work claims and transactional writes. **No Spider class, background service or AI API key required.**
+**Coursail provides the tools. You and your AI agent decide how to use them in ordinary Python.** Import a parser for a single page. Combine concurrency, HTTP and JavaScript to process a collection. Add `Runtime` when you need progress to survive a restart.
 
-If three articles fail, run the same script again to finish those three. Once the batch closes, the next run can check for changes.
+The Rust core handles network transport, work claims and transactional writes. Keep your Python functions, loops and third-party libraries. No Spider classes, background services or AI API keys required.
 
-## 🚀 Try a real recovery offline
+## 🚀 Install 0.4.0
 
-Use standard CPython 3.11+ **outside the checkout**. Choose one command for your platform. No Rust or Node.js needed.
+Use standard CPython 3.11+ outside the source checkout. Choose one command. The wheels require no Rust compiler, and the examples run offline. Only JavaScript calls require Node.js.
 
 **Windows x64**
 
 ```sh
-python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-win_amd64.whl"
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.4.0/coursail-0.4.0-cp311-abi3-win_amd64.whl"
 ```
 
-<details><summary><b>Linux x64 (glibc 2.28+) and macOS 11+ (Apple Silicon)</b></summary>
+**Linux x64 · glibc 2.28+**
 
 ```sh
-# Linux x64
-python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-manylinux_2_28_x86_64.whl"
-
-# macOS arm64
-python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-macosx_11_0_arm64.whl"
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.4.0/coursail-0.4.0-cp311-abi3-manylinux_2_28_x86_64.whl"
 ```
 
-</details>
-
-**Run the offline demo**
+**macOS 11+ · Apple Silicon**
 
 ```sh
-python -m coursail demo
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.4.0/coursail-0.4.0-cp311-abi3-macosx_11_0_arm64.whl"
 ```
 
-[Downloads and checksums](https://github.com/Qujiajun1030/Coursail/releases/tag/v0.3.1) · [Build from source](GUIDE.en.md). Not on PyPI yet. Use `python -m coursail` anywhere you see `coursail` below.
+[Downloads and checksums](https://github.com/Qujiajun1030/Coursail/releases/tag/v0.4.0) · [Build from source](GUIDE.en.md) · Run `coursail doctor` to check your installation. You can also invoke the CLI with `python -m coursail`.
 
-```text
-Coursail  /  Offline bookshop
-01  Collect   2 saved, 1 simulated timeout
-02  Resume    Only the failed book ran again. 3 saved in this batch.
-03  Refresh   1 new, 1 updated, 2 unchanged
+## 🧩 Choose the tools you need
+
+### Parse and export directly
+
+Drop this snippet into an existing script to save two book titles to CSV. You can import `parse` and `export_records` independently.
+
+```python
+from coursail import parse, export_records
+
+doc = parse.html('<h2>Sea charts</h2><h2>Logbook</h2>')
+rows = [{'title': node.text()} for node in doc.css('h2')]
+export_records(rows, 'titles.csv')
+print(rows)
 ```
 
-The timeout is intentional. The queue, SQLite transactions and recovery are real. Each demo creates a fresh directory with **a complete four-book CSV** and **a standalone HTML report**.
+### Combine concurrency, parsing and HTTP with Toolkit
 
-<p align="center"><img src="docs/assets/report-en.png" width="680" alt="Three actual runs: an interrupted collection, a successful recovery and an incremental refresh"></p>
+```python
+from coursail import Toolkit
 
-## 🛠️ Start with an editable collector
+pages = ['<h1>Sea charts</h1>', '<h1>Tide tables</h1>', '<h1>Logbook</h1>']
+
+with Toolkit(concurrency=3, max_requests=7) as kit:
+    def title(html):
+        return kit.parse.html(html).css('h1').text()
+
+    print(list(kit.parallel.map(title, pages)))
+```
+
+`kit.parallel.map` runs up to three calls concurrently and yields results in input order. `max_requests=7` caps SDK network requests. This example uses zero. `Toolkit` opens no database and creates no run directory.
+
+- **Read web pages** by passing permitted URLs and calling `kit.http.get(url).text` inside the function. See [HTTP settings and rate limits](docs/http.md).
+- **Reuse JavaScript** with `kit.bridge.load('./parser.cjs').normalize(1, ' Sea ')` for trusted local modules. See [Node.js bridge](docs/bridge.md).
+- **Export results** to JSON, JSONL, CSV, Excel or Parquet. See [parsing and formats](docs/formats.md).
+
+## 🤖 Let your agent choose the approach
 
 ```sh
-coursail init my-books
-python my-books/collect.py
+coursail describe --list
+coursail describe parse
 ```
 
-Change the price **18 to 19** in `my-books/books.html` and rerun. Expect `updated: 1` and `unchanged: 2`. Swap the [local source](coursail/starter.py) for a page you have permission to collect. The CLI won't overwrite an existing folder.
+The first command lists capabilities. The second focuses on the parser. Give your coding assistant the [Agent Skill](skills/coursail/SKILL.md) and a concrete goal.
 
-Already have a script? This example runs without a network connection:
+> Extract book titles and prices from my HTML samples and export a CSV. Inspect the Coursail interfaces you need and choose your own Python structure. Test blank titles, missing prices and duplicates offline. Deliver the script, sample output and verification command. Tell me which cases remain untested.
+
+[Evaluation tasks and checks](evaluation/README.md) · [How Rust and Python share the work](docs/architecture.md)
+
+## ⚓ Add Runtime when you need recovery
+
+`Runtime` offers the same tools plus a persistent queue, datasets and reports. This script saves three books on its first run and skips known IDs on its second.
 
 ```python
 from coursail import Runtime
@@ -67,12 +91,12 @@ with Runtime('library') as run:
     books = run.dataset('books', required=['title'])
 
     @run.worker
-    def detail(book_id):
-        books.put({'id': book_id, 'title': f'Logbook {book_id}'})
+    def detail(i):
+        books.put({'id': i, 'title': f'Logbook {i}'})
 
     def listing(_):
-        for book_id in books.missing([1, 2, 3]):
-            run.submit(detail, book_id)
+        for i in books.missing([1, 2, 3]):
+            run.submit(detail, i)
 
     run.start(listing)
     books.export(run.output / 'all.csv')
@@ -80,32 +104,31 @@ with Runtime('library') as run:
 print(run.report['status'], run.output / 'report.html')
 ```
 
-Use `missing()` to discover new IDs only. To detect edits, fetch known records again with the same key. **Automatic JSONL contains batch changes. `export()` writes the full dataset.**
+To track price changes, fetch known records again and write them under the same key. **Automatic JSONL contains batch changes. `books.export()` writes the complete dataset.** Internal writes, child jobs and checkpoints commit together. External actions can repeat. See [storage and recovery](docs/storage.md).
 
-## 🧭 Pick the right tool
+### Watch a batch recover offline
 
-| What you need | Where to start |
-| --- | --- |
-| One request and a JSON response | Requests is enough |
-| Existing spiders, pipelines or middleware | Stay with Scrapy; Coursail isn't API-compatible |
-| Persistent work, recovery and change tracking in a Python script | Use Coursail's `Runtime`, `worker` and `dataset` |
-| An AI assistant to build and verify a collector | Provide the [Skill](skills/coursail/SKILL.md), trial mode, fixtures and JSON diagnostics |
+```sh
+coursail demo
+```
 
-### Explore
+The offline bookshop saves two books and simulates one timeout. The second run fetches only the missing book. The third finds one new book, one update and two unchanged records. Check the full CSV and HTML report in the output directory.
 
-- [Hacker News collector](hn.py) combines ranking, story and author data. [Node example](demo.py) reuses a local JavaScript module.
-- [Developer guide](GUIDE.en.md) covers HTTP limits, CSS, XPath, JSONPath, CSV, Excel, Parquet, snapshot replay and recovery semantics.
-- [Hard-exit test](test_flux.py) terminates a child process. [Local benchmark](benchmark.py) checks duplicate links, incremental requests and durable writes.
-- Run `coursail doctor` to check the installation. Combine reports with `coursail report RUN_DIR_1 RUN_DIR_2 -o history.html` in chronological order. Set `html=None` on `Runtime` to disable automatic HTML.
+<details><summary>View the report and try an editable example</summary>
 
-## 🤖 A prompt for your coding assistant
+<p align="center"><img src="docs/assets/report-en.png" width="680" alt="Three runs of the offline bookshop"></p>
 
-> Read the Coursail Skill and run `coursail describe`. Start with `coursail init` and verify locally. Adapt it to the permitted public source I specify, track price changes by ID and use `test=True` for a bounded trial. Deliver the full CSV, HTML report and rerun command. Explain failures, skipped work and any gaps in coverage.
+```sh
+coursail init my-books
+python my-books/collect.py
+```
 
-Trial mode isolates internal state. Defaults are 5 SDK requests, 20 record writes and a cooperative 60-second limit. **Not a sandbox.** External actions can repeat. Snapshot bodies are not automatically redacted. Respect source permissions, terms and rate limits.
+Change the price from 18 to 19 in `my-books/books.html`. Rerun the script and check for `updated: 1` and `unchanged: 2`.
 
-## 🌊 Help shape Coursail
+</details>
 
-Today Coursail runs on a single machine. If it saved you a restart, consider a ⭐ or [tell us what got in the way](https://github.com/Qujiajun1030/Coursail/issues/new/choose).
+## 🧭 Explore further
 
-[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Build status](https://github.com/Qujiajun1030/Coursail/actions/workflows/ci.yml) · [Releases](https://github.com/Qujiajun1030/Coursail/releases)
+[Public API example](hn.py) · [Recording and offline replay](docs/inspection.md) · [Hard-exit test](test_flux.py) · [Local benchmark](benchmark.py) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+
+Coursail currently runs on a single machine. Collect only data you have permission to access and store. Follow source policies and rate limits. `test=True` isolates Runtime state but cannot restrict external programs. Check response bodies for sensitive content before saving snapshots.

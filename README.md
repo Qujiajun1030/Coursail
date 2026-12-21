@@ -1,64 +1,88 @@
-<p align="center"><img src="docs/assets/hero.svg" width="100%" alt="Coursail — Data collection that picks up where you left off."></p>
+<p align="center"><img src="docs/assets/hero.svg" width="100%" alt="Coursail — Data collection tools for AI agents and Python."></p>
 
-<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="https://github.com/Qujiajun1030/Coursail/releases">下载安装包</a> · <a href="GUIDE.md">开发手册</a> · <a href="skills/coursail/SKILL.md">Agent Skill</a></p>
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="GUIDE.md">开发手册</a> · <a href="skills/coursail/SKILL.md">Agent Skill</a> · <a href="docs/architecture.md">架构</a> · <a href="evaluation/README.md">评测</a></p>
 
-# ⛵ 采到一半断了？重跑脚本，从没做完的地方继续。
+# ⛵ 给 AI Agent 自由组合的数据采集工具
 
-Coursail 是一个嵌入 Python 的数据采集运行时。用普通函数写采集逻辑，Rust 内核负责网络传输、领取任务和事务写入。**不用继承 Spider，不用启动服务，也不需要大模型 API Key。**
+**Coursail 提供采集能力，你和 AI 用普通 Python 决定怎么组织代码。** 解析一段 HTML 可以只导入一个函数。处理一批页面时可以组合并发、HTTP 和 JavaScript。需要保存任务进度时，再启用 `Runtime`。
 
-假如 100 篇文章中只有 3 篇获取失败，重跑同一脚本时，只需处理那 3 篇。批次结束后，再次执行就可以跟踪内容变化。
+Rust 核心负责网络传输、工作领取与事务写入。Python 函数、循环和第三方库可以照常使用。无需继承 Spider、启动后台服务或配置大模型密钥。
 
-## 🚀 先试一次断点续采
+## 🚀 安装 0.4.0
 
-使用常规 CPython 3.11+，在**源码仓库之外**打开终端。复制对应系统的安装命令，不需要 Rust 或 Node.js。
+使用标准 CPython 3.11+，在源码目录外选择一条命令。以下示例均可离线运行，安装预编译包无需 Rust。只有调用本地 JavaScript 时才需要 Node.js。
 
 **Windows x64**
 
 ```sh
-python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-win_amd64.whl"
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.4.0/coursail-0.4.0-cp311-abi3-win_amd64.whl"
 ```
 
-<details><summary><b>Linux x64（glibc 2.28+）和 macOS 11+（Apple Silicon）</b></summary>
+**Linux x64 · glibc 2.28+**
 
 ```sh
-# Linux x64
-python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-manylinux_2_28_x86_64.whl"
-
-# macOS arm64
-python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.3.1/coursail-0.3.1-cp311-abi3-macosx_11_0_arm64.whl"
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.4.0/coursail-0.4.0-cp311-abi3-manylinux_2_28_x86_64.whl"
 ```
 
-</details>
-
-**运行离线演示**
+**macOS 11+ · Apple Silicon**
 
 ```sh
-python -m coursail demo --lang zh
+python -m pip install "https://github.com/Qujiajun1030/Coursail/releases/download/v0.4.0/coursail-0.4.0-cp311-abi3-macosx_11_0_arm64.whl"
 ```
 
-[下载文件与 SHA256](https://github.com/Qujiajun1030/Coursail/releases/tag/v0.3.1) · [其他平台从源码构建](GUIDE.md)。尚未发布到 PyPI。所有 `coursail` 命令都可以改用 `python -m coursail`。
+[发布文件与校验值](https://github.com/Qujiajun1030/Coursail/releases/tag/v0.4.0) · [从源码构建](GUIDE.md) · `coursail doctor` 检查环境。命令行入口也可写成 `python -m coursail`。
 
-```text
-Coursail  /  离线书店
-01  首采    2 条已保存，1 条模拟超时
-02  续采    只重跑失败的 1 条，本批共 3 条
-03  更新    1 条新增，1 条修改，2 条未变
+## 🧩 按需选择能力
+
+### 直接解析和导出
+
+把下面的代码放进已有脚本，就能将两本书的标题写入 CSV。`parse` 和 `export_records` 都可单独导入。
+
+```python
+from coursail import parse, export_records
+
+doc = parse.html('<h2>海图</h2><h2>航海日志</h2>')
+rows = [{'title': node.text()} for node in doc.css('h2')]
+export_records(rows, 'titles.csv')
+print(rows)
 ```
 
-演示不联网。第一次超时是故意安排的，队列、SQLite 提交和恢复都是真实的。每次演示会新建一个目录，里面有 **4 本书的完整 CSV** 和一份可直接打开的 **HTML 报告**。
+### 用 Toolkit 组合并发、解析和网络
 
-<p align="center"><img src="docs/assets/report-zh.png" width="680" alt="真实离线报告：第一次部分成功，第二次只补采失败项，第三次识别价格变化和新书"></p>
+```python
+from coursail import Toolkit
 
-## 🛠️ 从可编辑的项目开始
+pages = ['<h1>海图</h1>', '<h1>潮汐表</h1>', '<h1>航海日志</h1>']
+
+with Toolkit(concurrency=3, max_requests=7) as kit:
+    def title(html):
+        return kit.parse.html(html).css('h1').text()
+
+    print(list(kit.parallel.map(title, pages)))
+```
+
+`kit.parallel.map` 最多并发执行 3 个函数，按输入顺序返回结果。`max_requests=7` 限制 SDK 的网络请求次数，上例消耗 0 次。`Toolkit` 不打开数据库，也不创建运行目录。
+
+- **接入网页**　把输入换成允许访问的 URL，在函数中用 `kit.http.get(url).text` 读取网页。参见 [HTTP 配置与速率限制](docs/http.md)。
+- **复用已有 JS**　用 `kit.bridge.load('./parser.cjs').normalize(1, ' Sea ')` 调用可信本地模块。参见 [Node.js 桥接](docs/bridge.md)。
+- **交付表格**　可选用 JSON、JSONL、CSV、Excel 或 Parquet。参见 [解析与导出](docs/formats.md)。
+
+## 🤖 让 AI 自己选择工具
 
 ```sh
-coursail init my-books
-python my-books/collect.py
+coursail describe --list
+coursail describe parse
 ```
 
-打开 `my-books/books.html`，把价格 **18 改成 19**，再运行一次。你会看到 `updated: 1`、`unchanged: 2`。接下来，把[示例脚本](coursail/starter.py)的本地输入换成允许采集的网页即可。已有目录不会被覆盖。
+第一条命令列出可用能力，第二条只查看解析接口。将 [Agent Skill](skills/coursail/SKILL.md) 和下面的需求交给编程助手即可。
 
-只想嵌入已有脚本？下面的例子可直接离线运行：
+> 从我提供的 HTML 样本中提取书名与价格，导出 CSV。用 Coursail 查询所需接口，自己选择 Python 写法。先离线检查空标题、缺失价格和重复记录。交付可运行脚本、样例输出和验证命令，说明还有哪些情况没验证。
+
+[查看评测任务与验证方法](evaluation/README.md) · [了解 Rust 与 Python 的职责分工](docs/architecture.md)
+
+## ⚓ 需要断点续采时，再用 Runtime
+
+`Runtime` 提供相同的工具，另加持久化队列、数据集和运行报告。下面的例子第一次写入三条记录，第二次跳过已保存的 ID。
 
 ```python
 from coursail import Runtime
@@ -67,12 +91,12 @@ with Runtime('library', html='zh') as run:
     books = run.dataset('books', required=['title'])
 
     @run.worker
-    def detail(book_id):
-        books.put({'id': book_id, 'title': f'航海日志 {book_id}'})
+    def detail(i):
+        books.put({'id': i, 'title': f'航海日志 {i}'})
 
     def listing(_):
-        for book_id in books.missing([1, 2, 3]):
-            run.submit(detail, book_id)
+        for i in books.missing([1, 2, 3]):
+            run.submit(detail, i)
 
     run.start(listing)
     books.export(run.output / 'all.csv')
@@ -80,36 +104,31 @@ with Runtime('library', html='zh') as run:
 print(run.report['status'], run.output / 'report.html')
 ```
 
-`missing()` 适合只采新 ID。想跟踪价格变化，就重新获取已知记录，按原主键写入。**自动 JSONL 是本批次的变更，`export()` 才是完整数据集。**
+要跟踪价格变化，请重新获取已知记录并按原主键写入。**自动 JSONL 保存批次变更，`books.export()` 导出完整数据集。** 同一工作中的内部写入、子任务和游标一起提交，外部操作可能重复。详见 [事务与恢复边界](docs/storage.md)。
 
-## 🧭 选择适合的工具
+### 看一次真实的中断恢复
 
-| 你现在的需求 | 建议 |
-| --- | --- |
-| 发一次请求，读取一段 JSON | Requests 就够了 |
-| 已有成熟的 Spider、Pipeline 或中间件 | 继续使用 Scrapy；Coursail 不兼容其 API |
-| 给普通 Python 脚本加上持久化并发、续采和变更交付 | 用 Coursail 的 `Runtime`、`worker` 和 `dataset` |
-| 让 AI 编写并验收脚本 | 提供 [Skill](skills/coursail/SKILL.md)，配合试运行、快照和 JSON 诊断 |
+```sh
+coursail demo --lang zh
+```
 
-### 常用入口
+离线书店先保存两本书，模拟一次超时，第二轮只补采失败的那一本。第三轮识别一本新增、一本修改和两本未变。打开输出目录中的完整 CSV 和 HTML 报告即可核对。
 
-| 想做什么 | 去哪里看 |
-| --- | --- |
-| 用公开 API 合并榜单、文章和作者 | [Hacker News 实例](hn.py) · [HTTP、限速、重试](docs/http.md) |
-| 解析网页或交付表格 | [CSS、XPath、JSONPath、CSV、Excel、Parquet](docs/formats.md) |
-| 从 Python 复用本地 JS | [常驻 Node 进程](docs/bridge.md) · [离线商品示例](demo.py) |
-| 弄清中断时会保留什么 | [事务边界](docs/storage.md) · [强制退出测试](test_flux.py) |
-| 查看环境或重建历史报告 | `coursail doctor` · `coursail report 运行目录1 运行目录2 --lang zh -o history.html` |
-| 用相同样本反复调试 | [录制、离线回放与能力注册](docs/inspection.md) · [本地基准](benchmark.py) |
+<details><summary>查看报告与可编辑示例</summary>
 
-## 🤖 给你的 AI 编程助手
+<p align="center"><img src="docs/assets/report-zh.png" width="680" alt="离线书店的三轮运行报告"></p>
 
-> 阅读 Coursail 的 Skill，先运行 `coursail describe`。用 `coursail init` 创建示例，先拿本地样本验证。再为我指定的公开来源编写脚本：按 ID 去重，跟踪价格变化，使用 `test=True` 限制试运行。交付完整 CSV、HTML 报告和复跑命令。分别说明失败、跳过和未覆盖的范围。
+```sh
+coursail init my-books
+python my-books/collect.py
+```
 
-`test=True` 隔离内部数据库，默认限制 5 次 SDK 网络请求、20 次记录写入和 60 秒协作时间。**这不是沙箱**。外部调用可能重复执行；快照正文不会自动脱敏。仅处理有权访问、保存的数据，遵守来源规则和速率限制。
+将 `my-books/books.html` 中的价格从 18 改成 19，重新运行脚本，检查 `updated: 1` 和 `unchanged: 2`。
 
-## 🌊 一起改进 Coursail
+</details>
 
-目前专注单机运行，不做分布式调度。如果它帮你省掉了一次从头重跑，欢迎点个 ⭐，或[告诉我们哪里还不顺手](https://github.com/Qujiajun1030/Coursail/issues/new/choose)。
+## 🧭 深入使用
 
-[贡献指南](CONTRIBUTING.md) · [版本与路线图](ROADMAP.md) · [构建状态](https://github.com/Qujiajun1030/Coursail/actions/workflows/ci.yml) · [发布流程](docs/releasing.md)
+[公开 API 示例](hn.py) · [录制和离线回放](docs/inspection.md) · [进程强制退出测试](test_flux.py) · [本地基准](benchmark.py) · [贡献指南](CONTRIBUTING.md) · [路线图](ROADMAP.md)
+
+Coursail 当前面向单机任务。只采集有权访问和保存的数据，遵守来源规则及速率限制。`test=True` 隔离 Runtime 内部状态，无法约束外部程序。保存快照前请检查正文中的敏感信息。

@@ -6,11 +6,9 @@
 
 > 赋予 AI 能力，而非规定 AI 的工作方式。
 
-用普通 Python 函数决定采什么、怎么采。按需组合 HTTP 请求、并发调度、JavaScript 调用和数据存储等能力。Coursail 保存进度，并报告本次新增、更新了多少条数据，哪些工作仍然失败。
+已有脚本可以直接导入 `parse`、`export_records`、`Http`、`Bridge` 或 `Parallel`。多个工具共用生命周期时选 `Toolkit`。下文的持久化示例使用 `Runtime`。见[架构边界和选择示例](docs/architecture.md)。
 
-无需继承 Spider，也不用启动后台服务。一个工作可以是抓取一页列表，也可以是合并多个 API 的结果。若进程中断，重新运行同一个脚本即可接着处理未完成的工作。
-
-**0.3** · [离线增量示例](demo.py) · [Hacker News 示例](hn.py) · [Agent 使用说明](skills/coursail/SKILL.md) · [可靠性测试](test_reliability.py)
+**0.4** · [离线增量示例](demo.py) · [Hacker News 示例](hn.py) · [Agent 使用说明](skills/coursail/SKILL.md) · [可靠性测试](test_reliability.py)
 
 | 能力 | 从这里开始 |
 | --- | --- |
@@ -161,7 +159,7 @@ print(run.report['quality'], run.output)
 - `rows.put(dict)` / `rows.extend(records)` 校验主键与必填字段非空值（不接受 None），按键更新，比较规范 JSON 区分新增、更新和不变。`exists` 只查已提交数据，适用于只采新增；若追踪更新，像 hn.py 一样重新获取并写入。并发写同键以最后提交为准。
 - `run.cursor('since', default=0)` 读已提交游标，`run.checkpoint('since', next_value)` 写游标。每个游标只用一个顺序写入者。在一个 worker 里写入页面记录、保存下一页游标并提交下一页，三者与完成标记同事务；不要把仅派发了详情任务的列表页当作详情全部完成。大任务按页拆分，工作内部暂存于内存。直接模式每次写入独立提交。
 - `run.http.configure(base_url='https://example.org/', allowed_hosts=['example.org'], retries=2, rate_limit=5)` 在首次请求前调用。支持 GET、POST、PUT、PATCH、DELETE，按主机限速，默认仅 GET/HEAD 自动重试。可用 `run.http.session()` 创建独立 Cookie 会话。缓存只用于公开 GET。默认不跟随跳转；`redirects=2` 允许两次同源 GET/HEAD 跳转。`download(url, path, sha256=...)` 分块写临时文件并在校验后替换目标。请根据来源规则设置预算和访问频率。
-- `run.bridge.load('./parser.cjs').normalize(value)`：一个 Runtime 复用一个常驻 Node 进程，默认 10 秒超时，支持 Promise、字节和批量调用。仅加载可信模块，不是沙箱。
+- `run.bridge.load('./parser.cjs').normalize(1, ' Sea ')`：一个 Runtime 复用一个常驻 Node 进程，默认 10 秒超时，支持 Promise、字节和批量调用。仅加载可信模块，不是沙箱。
 - `run.parallel.map(fn, inputs)` 按输入顺序产出非持久化结果；`each` 不返回结果。不要在持久化工作内部用它跨线程写入暂存区。持久化工作默认最多暂存 10,000 个动作，超出会拒绝本工作，请按页拆分。
 - `run.stats()` 查询当前进度，`run.failures()` 查询失败诊断，`with run.span('parse'):` 关联业务阶段与网络事件。`run.cancel()` 协作停止调度。`run.registry.discover()` 提供当前能力清单。
 - `on_invalid='raise'` 默认回滚当前工作，`'isolate'` 将坏行和诊断保存到 `invalid.jsonl`，`'skip'` 只保存诊断。敏感业务应避免将原记录写入隔离文件。`min_records` 检查本批次变更导出条数，不是历史总量；允许零新增时保持默认 0。
@@ -213,6 +211,6 @@ print(run.report['quality'], run.output)
 
 运行 `python benchmark.py --pages 100 --jobs 10000` 可在本机验证分页、重复链接去重、二次增量和 SQLite 任务提交。测试使用回环 HTTP 服务，不访问外部站点。Windows x64、CPython 3.11 发布包的一次实测：首轮 300 次请求、200 条新增；次轮 100 次列表请求、零详情请求、零新增。独立的 10,000 项无网络写入测试用时 10.375 秒（含队列、事务和导出）。这不是对真实站点的速度预测。
 
-0.3 支持在一台电脑或服务器上并发执行工作，暂不支持多台机器协同处理同一批任务。
+0.4 支持在一台电脑或服务器上并发执行工作，暂不支持多台机器协同处理同一批任务。
 
-[Rust 内核](native/src/lib.rs) 通过 PyO3 提供 Tokio/reqwest 网络传输、批量领取工作、事务写入、并发配额、重试判定与结算。Python 负责业务线程池、数据库初始化与读取、导出和 Node 进程管理。尚未实现 Scrapy API 兼容、分布式调度或任意程序的强隔离；没有对 Scrapy 做吞吐优劣承诺。
+[Rust 内核](core/src/lib.rs) 通过 PyO3 提供 Tokio/reqwest 网络传输、批量领取工作、事务写入、并发配额、重试判定与结算。Python 负责业务线程池、数据库初始化与读取、导出和 Node 进程管理。尚未实现 Scrapy API 兼容、分布式调度或任意程序的强隔离；没有对 Scrapy 做吞吐优劣承诺。

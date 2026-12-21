@@ -1,16 +1,19 @@
 # ⛵ Coursail · 路线图 / Roadmap
 
-**方向：让采集脚本能交接、能重跑、能验证。** 不要求用户部署服务，也不绑定特定模型。后续里程碑是验收目标，不是发布日期或已实现功能。
+**方向：赋予 AI 能力，而非规定 AI 的工作方式。** 业务代码决定控制流。优先验证一个能力能否独立调用、自由组合、由不同语言复用。以下目标不承诺交付日期。
 
-**Direction: collectors that someone else can run, recover and verify.** No required server or model provider. Future milestones describe acceptance goals, not release dates or shipped features.
+**Empower AI with capabilities, not constraints.** Business code owns control flow. Evaluate independent use, composition and reuse across languages. Future milestones have no scheduled release date.
 
-| 阶段 / Milestone | 用户验收 / What users should be able to verify |
+| 阶段 / Milestone | 可验证结果 / Acceptance criteria |
 | --- | --- |
-| 0.2 · 原生内核 / Native runtime | SQLite work claims and atomic commits, native HTTP, JS reuse, structured reports, offline replay. 断点续采与增量交付。 |
-| 0.3 · 首次体验 / Onboarding | Run a three-stage offline demo, edit a starter project, inspect HTML and JSON, diagnose dependencies. 一条命令体验失败、恢复和更新。 |
-| 0.4 · 日常运维 / Operations | Inspect and retry selected work without modifying SQLite by hand. Measure memory and throughput on long runs. 支持选择性重跑和长时间负载验证。 |
-| 0.5 · Agent 验收 / Agent evaluation | Evaluate independent agent-written collectors on the same fixtures for coverage, retries and cost. 用统一样本验证 AI 生成脚本的正确性与成本。 |
-| 1.0 · 兼容承诺 / Stability | Publish an API and storage compatibility policy, test migrations from older versions and isolate a reusable Rust core. 验证版本迁移、稳定接口和独立内核。 |
+| 0.4 · 按需组合 / Composition | [独立 Rust 内核](core/src/lib.rs) 无 PyO3 依赖。Use Python tools directly or combine them without SQLite. [Run one task across three stacks](evaluation/README.md). |
+| 0.5 · 能力发现 / Discovery | 在盲测任务中记录首次正确率、修订次数和上下文消耗。Measure whether agents can discover and combine tools without redundant implementation. |
+| 0.6 · 跨语言复用 / Bindings | 从第二种宿主语言调用同一传输层，比较相同样本的输出与错误。Test a second native binding against shared fixtures. |
+| 1.0 · 稳定契约 / Stability | 公布 SDK、错误类型和存储兼容策略。Test migrations, memory bounds and sustained workloads before promising stability. |
+
+## 从 0.3 升级 / Upgrading from 0.3
+
+`Runtime(name)` 继续保留原有持久化语义。无需迁移到 `Toolkit`。Existing durable jobs keep their state. Standalone tools and `Toolkit` are additive. The low-level Rust API is experimental.
 
 ## 从 0.2 升级 / Upgrading from 0.2
 
